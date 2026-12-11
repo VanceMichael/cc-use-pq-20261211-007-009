@@ -1,4 +1,4 @@
-import {FormatError} from '../wire/bytes.js';
+import {FormatError, identifier} from '../wire/bytes.js';
 import {FrameReader, type FrameItem} from '../wire/frame.js';
 import {decode} from '../wire/examination.js';
 import {Checkpoint} from './checkpoint.js';
@@ -6,6 +6,7 @@ import {checkReceipt, issueReceipt, type Receipt} from './receipts.js';
 import {ExportVerification, type ExportDeclaration} from '../wire/export.js';
 import {ExportReconciliation} from '../lab/reconciliation.js';
 import {checkHandoff, consignment, type Handoff, makeHandoff} from './handoff.js';
+import {type DispatchBook} from './dispatch.js';
 import {inspectDesk} from './inspection.js';
 import {lotView} from '../lab/registry.js';
 
@@ -124,6 +125,29 @@ export class IntakeService {
     if (prior === undefined) return makeHandoff(this.checkpoint,selected);
     if (!prior || typeof prior !== 'object') throw new FormatError('handoff', 'prior report must be a JSON object');
     return checkHandoff(this.checkpoint,selected,prior as Handoff);
+  }
+
+  dispatchHold(book: DispatchBook, manifest: unknown) {
+    return book.hold(this.checkpoint,consignment(manifest));
+  }
+
+  dispatchConfirm(book: DispatchBook, manifest: unknown, credentials?: unknown) {
+    return book.confirm(this.checkpoint,consignment(manifest),credentials);
+  }
+
+  dispatchRelease(book: DispatchBook, name: unknown, lot: unknown) {
+    if (typeof name !== 'string' || typeof lot !== 'string') {
+      throw new FormatError('identifier', 'release requires a consignment name and a lot ID');
+    }
+    return book.release(identifier(name,'consignment name'),identifier(lot,'lot'));
+  }
+
+  dispatchIssued(book: DispatchBook) {
+    return book.issuedView(this.checkpoint);
+  }
+
+  dispatchQuota(book: DispatchBook) {
+    return book.quotaView(this.checkpoint);
   }
 
   inspect(words: readonly string[]) {

@@ -3,7 +3,7 @@ import {encodeFixture} from '../wire/fixture.js';
 import {pathToFileURL} from 'node:url';
 import {IntakeService} from './service.js';
 import {encode, type Examination} from '../wire/examination.js';
-import {readDesk, readReceiptFile, receiveExport} from './files.js';
+import {readDesk, mutateDispatch, readDispatch, readReceiptFile, receiveExport} from './files.js';
 import {type Receipt} from './receipts.js';
 
 const EXAMPLE_LOT = 'LOT-2026-01';
@@ -44,7 +44,22 @@ export async function run(argv: readonly string[]): Promise<unknown> {
   if (action === 'inspect' && ledger && argv.length <= 5) {
     return (await readDesk(ledger)).inspect(argv.slice(2));
   }
-  if (!ledger || argv.length > (action === 'ingest' || action === 'handoff' ? 4 : 3)) throw new Error('usage: demo | fixture JSONL EXPORT BATCH | inspect LEDGER ACTION | ingest LEDGER EXPORT [DECLARATION] | list LEDGER | status/receipt/evidence LEDGER LOT | verify LEDGER JSON');
+  if (action === 'hold' && ledger && identifier && argv.length === 3) {
+    const manifest = await readReceiptFile(identifier);
+    return mutateDispatch(ledger, (desk, book) => desk.dispatchHold(book, manifest));
+  }
+  if (action === 'confirm' && ledger && identifier && argv.length <= 4) {
+    const manifest = await readReceiptFile(identifier);
+    const credentials = declaration ? await readReceiptFile(declaration) : undefined;
+    return mutateDispatch(ledger, (desk, book) => desk.dispatchConfirm(book, manifest, credentials));
+  }
+  if (action === 'release' && ledger && identifier && declaration && argv.length === 4) {
+    return mutateDispatch(ledger, (desk, book) => desk.dispatchRelease(book, identifier, declaration));
+  }
+  if ((action === 'issued' || action === 'quota') && ledger && argv.length === 2) {
+    return readDispatch(ledger, (desk, book) => action === 'issued' ? desk.dispatchIssued(book) : desk.dispatchQuota(book));
+  }
+  if (!ledger || argv.length > (action === 'ingest' || action === 'handoff' ? 4 : 3)) throw new Error('usage: demo | fixture JSONL EXPORT BATCH | inspect LEDGER ACTION | ingest LEDGER EXPORT [DECLARATION] | list LEDGER | status/receipt/evidence LEDGER LOT | verify LEDGER JSON | handoff LEDGER MANIFEST [REPORT] | hold LEDGER MANIFEST | confirm LEDGER MANIFEST [CREDENTIALS] | release LEDGER NAME LOT | issued LEDGER | quota LEDGER');
   if (action === 'ingest' && identifier) return receiveExport(ledger, identifier, declaration);
   const service = await readDesk(ledger);
   if (action === 'handoff' && identifier) {

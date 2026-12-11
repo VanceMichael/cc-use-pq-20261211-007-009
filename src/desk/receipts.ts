@@ -90,13 +90,19 @@ export function issueReceipt(lot: Lot): Receipt {
 
 export type ReceiptStatus = 'current' | 'withdrawn' | 'unknown' | 'changed' | 'invalid';
 
-export function checkReceipt(receipt: Receipt, lot: Lot | undefined): ReceiptStatus {
+export function wellFormedReceipt(value: unknown): value is Receipt {
+  if (!value || typeof value !== 'object') return false;
+  const receipt = value as Receipt;
   try {
-    if (!receipt || receipt.schema !== 1 || receipt.digest !== bodyDigest(receipt)) return 'invalid';
+    return receipt.schema === 1 && typeof receipt.lot === 'string' && receipt.digest === bodyDigest(receipt);
   } catch (error) {
-    if (error instanceof TypeError) return 'invalid';
+    if (error instanceof TypeError) return false;
     throw error;
   }
+}
+
+export function checkReceipt(receipt: Receipt, lot: Lot | undefined): ReceiptStatus {
+  if (!wellFormedReceipt(receipt)) return 'invalid';
   if (!lot || lot.id !== receipt.lot) return 'unknown';
   if (lot.void) {
     const {void: _, ...beforeVoid} = lot;

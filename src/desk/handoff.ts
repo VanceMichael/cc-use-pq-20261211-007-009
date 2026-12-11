@@ -5,7 +5,7 @@ import {issueReceipt, type Receipt} from './receipts.js';
 
 type HoldReason = 'unknown-lot' | 'unclosed' | 'failed' | 'withdrawn' | 'outside-consignment';
 type Document = {lot: string; round: number; decisionSerial: number; receipt: Receipt};
-type Hold = {lot: string; reason: HoldReason; round?: number; detail?: string};
+export type Hold = {lot: string; reason: HoldReason; round?: number; detail?: string};
 
 export interface Consignment {
   name: string;
@@ -43,7 +43,7 @@ export function consignment(raw: unknown): Consignment {
   return {name, lots, includeReceipts: value.includeReceipts};
 }
 
-function locate(checkpoint: Checkpoint, lot: string): Lot | undefined {
+export function findLot(checkpoint: Checkpoint, lot: string): Lot | undefined {
   try {
     return checkpoint.lot(lot);
   } catch (error) {
@@ -72,7 +72,7 @@ export function makeHandoff(checkpoint: Checkpoint, manifest: Consignment): Hand
   const documents: Document[] = [];
   const holds: Hold[] = [];
   for (const lotID of manifest.lots) {
-    const outcome = check(locate(checkpoint,lotID),lotID);
+    const outcome = check(findLot(checkpoint,lotID),lotID);
     if ('hold' in outcome) holds.push(outcome.hold);
     else documents.push(outcome.document);
   }
